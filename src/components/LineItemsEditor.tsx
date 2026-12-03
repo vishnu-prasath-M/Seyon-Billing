@@ -1,6 +1,6 @@
 "use client";
 import ProductSearch from "./ProductSearch";
-import { formatNumber } from "@/lib/calculations";
+import { formatNumber, calculateSqFt } from "@/lib/calculations";
 
 export interface LineItem {
   _key: string;
@@ -12,6 +12,9 @@ export interface LineItem {
   mrp: number;
   rate: number;
   gstPercent: number;
+  width?: number;
+  height?: number;
+  dimUnit?: "ft" | "in" | "mm";
   quantity: number;
   discountPercent: number;
   discountAmount: number;
@@ -99,6 +102,9 @@ export function createItem(
     mrp: parseFloat(product.mrp?.toString() || "0") || 0,
     rate: parseFloat(product.sellingPrice?.toString() || "0") || 0,
     gstPercent: enableGst ? (parseFloat(product.gstPercent?.toString() || "18") || 18) : 0,
+    width: 1,
+    height: 1,
+    dimUnit: "ft" as const,
     quantity: 1,
     discountPercent: 0,
   };
@@ -117,6 +123,21 @@ export default function LineItemsEditor({
       const numVal = typeof val === "string" ? parseFloat(val) || 0 : val;
       const updated = { ...item, [field]: numVal };
       return calcItem(updated, isInterState, enableGst);
+    });
+    onChange(next);
+  }
+
+  function updateDimensions(
+    key: string,
+    patch: { width?: number; height?: number; dimUnit?: "ft" | "in" | "mm" }
+  ) {
+    const next = items.map((item) => {
+      if (item._key !== key) return item;
+      const width = patch.width !== undefined ? patch.width : (item.width ?? 0);
+      const height = patch.height !== undefined ? patch.height : (item.height ?? 0);
+      const dimUnit = patch.dimUnit !== undefined ? patch.dimUnit : (item.dimUnit || "ft");
+      const quantity = calculateSqFt(width, height, dimUnit);
+      return calcItem({ ...item, width, height, dimUnit, quantity }, isInterState, enableGst);
     });
     onChange(next);
   }
@@ -146,8 +167,6 @@ export default function LineItemsEditor({
     onChange([...items, newItem]);
   }
 
-  const existingIds = items.map((i) => i.productId).filter(Boolean) as string[];
-
   return (
     <div className="space-y-4">
       {/* Product Search */}
@@ -155,7 +174,7 @@ export default function LineItemsEditor({
         <div className="text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
           Add Products to Order (Sold per Sq.Ft)
         </div>
-        <ProductSearch onSelect={addProduct} excludeIds={existingIds} />
+        <ProductSearch onSelect={addProduct} />
       </div>
 
       {items.length === 0 ? (
@@ -174,6 +193,7 @@ export default function LineItemsEditor({
                   <th className="py-3 px-2 text-right w-28 min-w-[110px]">
                     Price / Rate (₹) <span className="text-[#087ea4]">*</span>
                   </th>
+                  <th className="py-3 px-2 text-center min-w-[190px]">Size (W × H)</th>
                   <th className="py-3 px-2 text-right w-22 min-w-[85px]">Qty (Sq.Ft)</th>
                   <th className="py-3 px-2 text-right w-20 min-w-[76px]">Disc %</th>
 
@@ -216,6 +236,55 @@ export default function LineItemsEditor({
                           onChange={(e) => updateItem(item._key, "rate", e.target.value)}
                           className="w-full min-w-[95px] px-2.5 py-1.5 text-xs text-right font-bold text-slate-900 border border-slate-300 rounded-md focus:border-[#087ea4] focus:ring-2 focus:ring-[#087ea4]/20 focus:outline-none bg-white shadow-2xs hover:border-slate-400 transition-all"
                         />
+                      </div>
+                    </td>
+
+                    {/* Custom Width x Height */}
+                    <td className="py-3 px-2">
+                      <div className="flex items-center justify-center gap-1">
+                        <input
+                          type="number"
+                          min={0}
+                          step="any"
+                          value={item.width || ""}
+                          placeholder="W"
+                          title="Width"
+                          onChange={(e) =>
+                            updateDimensions(item._key, {
+                              width: e.target.value === "" ? 0 : parseFloat(e.target.value) || 0,
+                            })
+                          }
+                          className="w-14 px-1.5 py-1.5 text-xs text-center font-bold text-slate-900 border border-slate-300 rounded-md focus:border-[#087ea4] focus:ring-1 focus:ring-[#087ea4] focus:outline-none bg-white shadow-2xs"
+                        />
+                        <span className="text-slate-400 font-bold text-[11px]">×</span>
+                        <input
+                          type="number"
+                          min={0}
+                          step="any"
+                          value={item.height || ""}
+                          placeholder="H"
+                          title="Height"
+                          onChange={(e) =>
+                            updateDimensions(item._key, {
+                              height: e.target.value === "" ? 0 : parseFloat(e.target.value) || 0,
+                            })
+                          }
+                          className="w-14 px-1.5 py-1.5 text-xs text-center font-bold text-slate-900 border border-slate-300 rounded-md focus:border-[#087ea4] focus:ring-1 focus:ring-[#087ea4] focus:outline-none bg-white shadow-2xs"
+                        />
+                        <select
+                          value={item.dimUnit || "ft"}
+                          onChange={(e) =>
+                            updateDimensions(item._key, {
+                              dimUnit: e.target.value as "ft" | "in" | "mm",
+                            })
+                          }
+                          title="Dimension Unit"
+                          className="px-1.5 py-1.5 text-[11px] font-semibold text-slate-700 border border-slate-300 rounded-md focus:border-[#087ea4] focus:outline-none bg-slate-50 cursor-pointer"
+                        >
+                          <option value="ft">ft</option>
+                          <option value="in">in</option>
+                          <option value="mm">mm</option>
+                        </select>
                       </div>
                     </td>
 

@@ -104,6 +104,27 @@ function round2(num: number): number {
   return Math.round(num * 100) / 100;
 }
 
+export function calculateSqFt(
+  width: number,
+  height: number,
+  dimUnit: string = "ft"
+): number {
+  const w = Number(width) || 0;
+  const h = Number(height) || 0;
+  if (w <= 0 || h <= 0) return 0;
+
+  let sqFt = 0;
+  if (dimUnit === "in") {
+    sqFt = (w * h) / 144;
+  } else if (dimUnit === "mm") {
+    sqFt = (w * h) / 92903.04;
+  } else {
+    sqFt = w * h;
+  }
+
+  return Math.round(sqFt * 1000) / 1000;
+}
+
 export function formatCurrency(amount: number | string): string {
   const num = typeof amount === "string" ? parseFloat(amount) : amount;
   return new Intl.NumberFormat("en-IN", {

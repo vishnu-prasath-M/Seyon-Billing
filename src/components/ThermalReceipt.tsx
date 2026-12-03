@@ -45,7 +45,14 @@ export default function ThermalReceipt({ data }: { data: DocumentData }) {
           <tbody>
             {data.items.map((item, idx) => (
               <tr key={idx} className="border-b border-dotted border-neutral-300">
-                <td className="py-1 max-w-[32mm] truncate">{item.productName}</td>
+                <td className="py-1 max-w-[32mm]">
+                  <div className="truncate">{item.productName}</div>
+                  {item.width && item.height ? (
+                    <div className="text-[8.5px] text-neutral-600">
+                      {Number(item.width)}x{Number(item.height)} {item.dimUnit || "ft"}
+                    </div>
+                  ) : null}
+                </td>
                 <td className="py-1 text-right">{formatNumber(item.quantity)}</td>
                 <td className="py-1 text-right">{formatNumber(item.rate)}</td>
                 <td className="py-1 text-right font-bold">{formatNumber(item.totalAmount)}</td>

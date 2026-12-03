@@ -7,6 +7,9 @@ export interface DocumentItem {
   productName: string;
   productCode?: string;
   hsnSac?: string;
+  width?: number;
+  height?: number;
+  dimUnit?: string;
   quantity: number;
   unit?: string;
   mrp?: number;
@@ -325,6 +328,11 @@ export default function QuotationDocument({ data }: { data: DocumentData }) {
                     <div className="font-bold text-neutral-900 uppercase leading-snug">
                       {item.productName}
                     </div>
+                    {item.width && item.height ? (
+                      <div className="text-[9.5px] font-semibold text-[#087ea4] mt-0.5">
+                        Size: {Number(item.width)} × {Number(item.height)} {item.dimUnit || "ft"}
+                      </div>
+                    ) : null}
                     {item.productCode && (
                       <div className="text-[9px] text-neutral-500 font-mono mt-0.5">
                         {item.productCode}

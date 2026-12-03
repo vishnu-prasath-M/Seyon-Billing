@@ -162,6 +162,9 @@ export async function POST(request: NextRequest) {
             mrp: number;
             rate: number;
             gstPercent: number;
+            width?: number | null;
+            height?: number | null;
+            dimUnit?: string | null;
             quantity: number;
             discountPercent: number;
             discountAmount: number;
@@ -181,6 +184,9 @@ export async function POST(request: NextRequest) {
             mrp: item.mrp,
             rate: item.rate,
             gstPercent: item.gstPercent,
+            width: item.width != null ? parseFloat(item.width.toString()) : null,
+            height: item.height != null ? parseFloat(item.height.toString()) : null,
+            dimUnit: item.dimUnit || "ft",
             quantity: item.quantity,
             discountPercent: item.discountPercent,
             discountAmount: item.discountAmount,

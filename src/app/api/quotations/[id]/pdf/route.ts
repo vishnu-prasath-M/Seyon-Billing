@@ -124,6 +124,7 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
       <tr>
         <td class="item-desc">
           <div class="item-name">${it.productName}</div>
+          ${it.width && it.height ? `<div style="font-size: 9.5px; font-weight: 600; color: #087ea4; margin-top: 2px;">Size: ${Number(it.width)} × ${Number(it.height)} ${it.dimUnit || "ft"}</div>` : ""}
           ${it.productCode ? `<div class="item-code">${it.productCode}</div>` : ""}
         </td>
         <td class="text-center font-mono">${it.hsnSac || "-"}</td>
