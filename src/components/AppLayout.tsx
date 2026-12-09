@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
@@ -84,6 +84,29 @@ interface SidebarProps {
 function Sidebar({ open, onClose }: SidebarProps) {
   const pathname = usePathname();
   const { user, logout } = useAuth();
+  const [navigatingHref, setNavigatingHref] = useState<string | null>(null);
+  const fallbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    setNavigatingHref(null);
+    if (fallbackTimerRef.current) {
+      clearTimeout(fallbackTimerRef.current);
+      fallbackTimerRef.current = null;
+    }
+  }, [pathname]);
+
+  function handleNavClick(href: string) {
+    onClose();
+    if (pathname === href) return;
+    setNavigatingHref(href);
+    if (fallbackTimerRef.current) clearTimeout(fallbackTimerRef.current);
+    // If Next.js client-side navigation stalls in dev mode, fall back to a hard navigation
+    fallbackTimerRef.current = setTimeout(() => {
+      if (typeof window !== "undefined" && window.location.pathname !== href) {
+        window.location.assign(href);
+      }
+    }, 2500);
+  }
 
   function isActive(href: string) {
     if (href === "/bills/new") {
@@ -172,21 +195,28 @@ function Sidebar({ open, onClose }: SidebarProps) {
           </div>
           {navItems.map((item) => {
             const active = isActive(item.href);
+            const isNavigating = navigatingHref === item.href;
             return (
               <Link
                 key={item.href}
                 href={item.href}
-                onClick={onClose}
-                className={`flex items-center gap-3.5 px-3.5 py-2.5 rounded-lg text-xs font-semibold transition-all ${
+                prefetch={false}
+                onClick={() => handleNavClick(item.href)}
+                className={`flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-lg text-xs font-semibold transition-all ${
                   active
                     ? "bg-[#087ea4] text-white shadow-xs font-bold"
                     : "text-slate-600 hover:bg-slate-100/90 hover:text-slate-900"
                 }`}
               >
-                <span className={active ? "text-white" : "text-slate-400"}>
-                  {item.icon}
+                <span className="flex items-center gap-3.5">
+                  <span className={active ? "text-white" : "text-slate-400"}>
+                    {item.icon}
+                  </span>
+                  <span>{item.label}</span>
                 </span>
-                <span>{item.label}</span>
+                {isNavigating && (
+                  <span className="w-3.5 h-3.5 border-2 border-current border-t-transparent rounded-full animate-spin opacity-70" />
+                )}
               </Link>
             );
           })}

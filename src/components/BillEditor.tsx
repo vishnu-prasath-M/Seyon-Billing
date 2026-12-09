@@ -194,9 +194,12 @@ export default function BillEditor() {
     }
 
     setIsSubmitting(true);
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 30000);
     try {
       const res = await fetch("/api/bills", {
         method: "POST",
+        signal: controller.signal,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           customerId: customer.id || null,
@@ -245,6 +248,7 @@ export default function BillEditor() {
         }),
       });
 
+      clearTimeout(timeoutId);
       const data = await res.json();
       if (!res.ok) {
         showToast(data.error || "Failed to generate bill", "error");
@@ -252,12 +256,30 @@ export default function BillEditor() {
         return;
       }
 
+      const billId = data.bill?.id || data.id;
+      if (!billId) {
+        showToast("Bill saved, but missing bill ID for redirect.", "error");
+        setIsSubmitting(false);
+        return;
+      }
+
+      const targetUrl = `/bills/${billId}`;
       showToast("Bill generated successfully!", "success");
+      router.push(targetUrl);
+      // Fallback if Next.js soft navigation stalls while compiling /bills/[id]
       setTimeout(() => {
-        router.push(`/bills/${data.bill?.id || data.id}`);
-      }, 700);
-    } catch {
-      showToast("Network error. Please try again.", "error");
+        if (typeof window !== "undefined" && !window.location.pathname.endsWith(targetUrl)) {
+          window.location.assign(targetUrl);
+        }
+        setIsSubmitting(false);
+      }, 2000);
+    } catch (err: any) {
+      clearTimeout(timeoutId);
+      const msg =
+        err?.name === "AbortError"
+          ? "Request timed out. Please check your connection and try again."
+          : "Network error. Please try again.";
+      showToast(msg, "error");
       setIsSubmitting(false);
     }
   };

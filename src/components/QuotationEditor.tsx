@@ -192,6 +192,8 @@ export default function QuotationEditor({ initialData }: QuotationEditorProps) {
     }
 
     setIsSubmitting(true);
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 30000);
     try {
       const url = initialData?.id
         ? `/api/quotations/${initialData.id}`
@@ -200,6 +202,7 @@ export default function QuotationEditor({ initialData }: QuotationEditorProps) {
 
       const res = await fetch(url, {
         method,
+        signal: controller.signal,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           customerId: customer.id || null,
@@ -247,6 +250,7 @@ export default function QuotationEditor({ initialData }: QuotationEditorProps) {
         }),
       });
 
+      clearTimeout(timeoutId);
       const data = await res.json();
       if (!res.ok) {
         showToast(data.error || "Failed to save quotation", "error");
@@ -254,12 +258,29 @@ export default function QuotationEditor({ initialData }: QuotationEditorProps) {
         return;
       }
 
+      const quotationId = data.quotation?.id || data.id;
+      if (!quotationId) {
+        showToast("Quotation saved, but missing ID for redirect.", "error");
+        setIsSubmitting(false);
+        return;
+      }
+
+      const targetUrl = `/quotations/${quotationId}`;
       showToast("Quotation saved successfully!", "success");
+      router.push(targetUrl);
       setTimeout(() => {
-        router.push(`/quotations/${data.quotation?.id || data.id}`);
-      }, 700);
-    } catch {
-      showToast("Network error. Please try again.", "error");
+        if (typeof window !== "undefined" && !window.location.pathname.endsWith(targetUrl)) {
+          window.location.assign(targetUrl);
+        }
+        setIsSubmitting(false);
+      }, 2000);
+    } catch (err: any) {
+      clearTimeout(timeoutId);
+      const msg =
+        err?.name === "AbortError"
+          ? "Request timed out. Please check your connection and try again."
+          : "Network error. Please try again.";
+      showToast(msg, "error");
       setIsSubmitting(false);
     }
   };
