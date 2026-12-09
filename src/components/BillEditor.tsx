@@ -6,6 +6,7 @@ import LineItemsEditor, { LineItem, calcItem } from "./LineItemsEditor";
 import TotalsSection, { computeTotals } from "./TotalsSection";
 import QuotationDocument, { DocumentData } from "./QuotationDocument";
 import { Toast, useToast } from "./ui";
+import { calculateSqFt } from "@/lib/calculations";
 
 export default function BillEditor() {
   const router = useRouter();
@@ -85,29 +86,40 @@ export default function BillEditor() {
             const hasTax = (q.items || []).some((it: any) => Number(it.gstPercent) > 0);
             if (hasTax) setEnableGst(true);
 
-            const mappedItems: LineItem[] = (q.items || []).map((it: any) => ({
-              _key: Math.random().toString(36).substring(2, 9),
-              productId: it.productId || undefined,
-              productName: it.productName,
-              productCode: it.productCode || "",
-              hsnSac: it.hsnSac || "",
-              width: it.width ? Number(it.width) : undefined,
-              height: it.height ? Number(it.height) : undefined,
-              dimUnit: (it.dimUnit as "ft" | "in" | "mm") || "ft",
-              quantity: Number(it.quantity),
-              unit: it.unit || "Sq.Ft",
-              mrp: Number(it.mrp || 0),
-              rate: Number(it.rate),
-              discountPercent: Number(it.discountPercent || 0),
-              discountAmount: Number(it.discountAmount || 0),
-              taxableAmount: Number(it.taxableAmount),
-              gstPercent: hasTax ? Number(it.gstPercent) : 0,
-              gstAmount: Number(it.gstAmount || 0),
-              cgstAmount: Number(it.cgstAmount || 0),
-              sgstAmount: Number(it.sgstAmount || 0),
-              igstAmount: Number(it.igstAmount || 0),
-              amount: Number(it.amount || it.totalAmount || 0),
-            }));
+            const mappedItems: LineItem[] = (q.items || []).map((it: any) => {
+              const totalSqft = Number(it.quantity);
+              const w = it.width ? Number(it.width) : undefined;
+              const h = it.height ? Number(it.height) : undefined;
+              const du = (it.dimUnit as "ft" | "in" | "mm") || "ft";
+              const unitSqft = w && h ? calculateSqFt(w, h, du) : 0;
+              const qty = unitSqft > 0 ? Math.round((totalSqft / unitSqft) * 1000) / 1000 : 1;
+              const sqft = unitSqft > 0 ? unitSqft : totalSqft;
+              return {
+                _key: Math.random().toString(36).substring(2, 9),
+                productId: it.productId || undefined,
+                productName: it.productName,
+                productCode: it.productCode || "",
+                hsnSac: it.hsnSac || "",
+                width: w,
+                height: h,
+                dimUnit: du,
+                qty,
+                sqft,
+                quantity: totalSqft,
+                unit: it.unit || "Sq.Ft",
+                mrp: Number(it.mrp || 0),
+                rate: Number(it.rate),
+                discountPercent: Number(it.discountPercent || 0),
+                discountAmount: Number(it.discountAmount || 0),
+                taxableAmount: Number(it.taxableAmount),
+                gstPercent: hasTax ? Number(it.gstPercent) : 0,
+                gstAmount: Number(it.gstAmount || 0),
+                cgstAmount: Number(it.cgstAmount || 0),
+                sgstAmount: Number(it.sgstAmount || 0),
+                igstAmount: Number(it.igstAmount || 0),
+                amount: Number(it.amount || it.totalAmount || 0),
+              };
+            });
             setItems(mappedItems);
           }
         })

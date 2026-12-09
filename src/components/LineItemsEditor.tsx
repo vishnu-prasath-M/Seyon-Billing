@@ -15,6 +15,8 @@ export interface LineItem {
   width?: number;
   height?: number;
   dimUnit?: "ft" | "in" | "mm";
+  qty?: number;
+  sqft?: number;
   quantity: number;
   discountPercent: number;
   discountAmount: number;
@@ -51,7 +53,10 @@ export function calcItem(
   isInterState: boolean = false,
   enableGst: boolean = false
 ): LineItem {
-  const baseAmount = item.quantity * item.rate;
+  const qty = item.qty ?? 1;
+  const sqft = item.sqft ?? item.quantity ?? 1;
+  const totalQuantity = Math.round(qty * sqft * 1000) / 1000;
+  const baseAmount = totalQuantity * item.rate;
   const discountAmount = Math.round(((baseAmount * item.discountPercent) / 100) * 100) / 100;
   const taxableAmount = Math.round((baseAmount - discountAmount) * 100) / 100;
 
@@ -64,6 +69,9 @@ export function calcItem(
 
   return {
     ...item,
+    qty,
+    sqft,
+    quantity: totalQuantity,
     gstPercent,
     discountAmount,
     taxableAmount,
@@ -105,6 +113,8 @@ export function createItem(
     width: 1,
     height: 1,
     dimUnit: "ft" as const,
+    qty: 1,
+    sqft: 1,
     quantity: 1,
     discountPercent: 0,
   };
@@ -136,8 +146,8 @@ export default function LineItemsEditor({
       const width = patch.width !== undefined ? patch.width : (item.width ?? 0);
       const height = patch.height !== undefined ? patch.height : (item.height ?? 0);
       const dimUnit = patch.dimUnit !== undefined ? patch.dimUnit : (item.dimUnit || "ft");
-      const quantity = calculateSqFt(width, height, dimUnit);
-      return calcItem({ ...item, width, height, dimUnit, quantity }, isInterState, enableGst);
+      const sqft = calculateSqFt(width, height, dimUnit);
+      return calcItem({ ...item, width, height, dimUnit, sqft }, isInterState, enableGst);
     });
     onChange(next);
   }
@@ -194,7 +204,8 @@ export default function LineItemsEditor({
                     Price / Rate (₹) <span className="text-[#087ea4]">*</span>
                   </th>
                   <th className="py-3 px-2 text-center min-w-[190px]">Size (W × H)</th>
-                  <th className="py-3 px-2 text-right w-22 min-w-[85px]">Qty (Sq.Ft)</th>
+                  <th className="py-3 px-2 text-right w-20 min-w-[75px]">Qty</th>
+                  <th className="py-3 px-2 text-right w-24 min-w-[85px]">Sq.Ft</th>
                   <th className="py-3 px-2 text-right w-20 min-w-[76px]">Disc %</th>
 
                   {enableGst && (
@@ -288,14 +299,28 @@ export default function LineItemsEditor({
                       </div>
                     </td>
 
-                    {/* Quantity (Sq.Ft) */}
+                    {/* Qty (Units / Pieces) */}
+                    <td className="py-3 px-2 text-right">
+                      <input
+                        type="number"
+                        min={1}
+                        step={1}
+                        value={item.qty || ""}
+                        placeholder="1"
+                        onChange={(e) => updateItem(item._key, "qty", e.target.value)}
+                        className="w-full min-w-[64px] px-2.5 py-1.5 text-xs text-right font-bold text-slate-900 border border-slate-300 rounded-md focus:border-[#087ea4] focus:ring-1 focus:ring-[#087ea4] focus:outline-none bg-white shadow-2xs"
+                      />
+                    </td>
+
+                    {/* Sq.Ft (Area per unit) */}
                     <td className="py-3 px-2 text-right">
                       <input
                         type="number"
                         min={0.001}
-                        step={0.001}
-                        value={item.quantity}
-                        onChange={(e) => updateItem(item._key, "quantity", e.target.value)}
+                        step={0.01}
+                        value={item.sqft || ""}
+                        placeholder="1"
+                        onChange={(e) => updateItem(item._key, "sqft", e.target.value)}
                         className="w-full min-w-[72px] px-2.5 py-1.5 text-xs text-right font-bold text-slate-900 border border-slate-300 rounded-md focus:border-[#087ea4] focus:ring-1 focus:ring-[#087ea4] focus:outline-none bg-white shadow-2xs"
                       />
                     </td>
