@@ -3,7 +3,7 @@ import fs from "fs";
 import path from "path";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/api-helpers";
-import { formatNumber, numberToWords } from "@/lib/calculations";
+import { formatNumber, numberToWords, getItemQtyAndSqFt } from "@/lib/calculations";
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -75,19 +75,19 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
       ? Number(bill.igstAmount)
       : Number(bill.cgstAmount) + Number(bill.sgstAmount);
 
-    const totalQuantity = bill.items.reduce(
+    const totalPcs = bill.items.reduce(
+      (sum, item) => sum + getItemQtyAndSqFt({
+        quantity: Number(item.quantity),
+        width: item.width ? Number(item.width) : null,
+        height: item.height ? Number(item.height) : null,
+        dimUnit: item.dimUnit,
+      }).qty,
+      0
+    );
+    const totalSqFt = bill.items.reduce(
       (sum, item) => sum + (Number(item.quantity) || 0),
       0
     );
-
-    const totalDiscounts = bill.items.reduce((sum, item) => {
-      const d =
-        Number(item.discountAmount) ||
-        (Number(item.discountPercent)
-          ? (Number(item.quantity) * Number(item.rate) * Number(item.discountPercent)) / 100
-          : 0);
-      return sum + d;
-    }, 0);
 
     const formattedDate = new Date(bill.invoiceDate).toLocaleDateString("en-GB", {
       day: "2-digit",
@@ -97,11 +97,12 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
 
     const rowsHtml = bill.items
       .map((it) => {
-        const itemDiscAmount =
-          Number(it.discountAmount) ||
-          (Number(it.discountPercent)
-            ? (Number(it.quantity) * Number(it.rate) * Number(it.discountPercent)) / 100
-            : 0);
+        const { qty, sqft } = getItemQtyAndSqFt({
+          quantity: Number(it.quantity),
+          width: it.width ? Number(it.width) : null,
+          height: it.height ? Number(it.height) : null,
+          dimUnit: it.dimUnit,
+        });
 
         const itemTaxAmount =
           Number(it.gstAmount) ||
@@ -120,14 +121,12 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
           ${it.productCode ? `<div class="item-code">${it.productCode}</div>` : ""}
         </td>
         <td class="text-center font-mono">${it.hsnSac || "-"}</td>
-        <td class="text-right">${formatNumber(Number(it.quantity))} ${it.unit || "PCS"}</td>
+        <td class="text-right">${Number.isInteger(qty) ? qty : formatNumber(qty)}</td>
+        <td class="text-right">${formatNumber(sqft)}</td>
         <td class="text-right">
           ${it.mrp ? `<div>${formatNumber(Number(it.mrp))}</div>${offPercent ? `<div class="sub-disc">(${offPercent}% OFF)</div>` : ""}` : "-"}
         </td>
         <td class="text-right font-medium">${formatNumber(Number(it.rate))}</td>
-        <td class="text-right">
-          ${itemDiscAmount > 0 ? `<div>${formatNumber(itemDiscAmount)}</div><div class="sub-disc">(${Number(it.discountPercent)}%)</div>` : "-"}
-        </td>
         <td class="text-right">
           <div>${formatNumber(itemTaxAmount)}</div>
           <div class="sub-disc">(${Number(it.gstPercent)}%)</div>
@@ -422,10 +421,10 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
       <tr>
         <th style="text-align: left;">ITEMS/SERVICES</th>
         <th style="width: 70px; text-align: center;">HSN/SAC</th>
-        <th style="width: 55px; text-align: right;">QTY.</th>
+        <th style="width: 48px; text-align: right;">QTY.</th>
+        <th style="width: 65px; text-align: right;">SQ.FT</th>
         <th style="width: 65px; text-align: right;">MRP</th>
         <th style="width: 75px; text-align: right;">RATE</th>
-        <th style="width: 65px; text-align: right;">DISC.</th>
         <th style="width: 65px; text-align: right;">TAX</th>
         <th style="width: 85px; text-align: right;">AMOUNT</th>
       </tr>
@@ -438,8 +437,8 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
   <div class="subtotal-bar">
     <span>SUBTOTAL</span>
     <div class="subtotal-cols">
-      <span style="width: 55px;">${formatNumber(totalQuantity)}</span>
-      <span style="width: 70px;">₹ ${formatNumber(totalDiscounts || Number(bill.discountAmount))}</span>
+      <span style="width: 55px;">${Number.isInteger(totalPcs) ? totalPcs : formatNumber(totalPcs)} Qty</span>
+      <span style="width: 75px;">${formatNumber(totalSqFt)} Sq.Ft</span>
       <span style="width: 65px;">₹ ${formatNumber(totalTaxAmount)}</span>
       <span style="width: 85px;">₹ ${formatNumber(Number(bill.grandTotal))}</span>
     </div>

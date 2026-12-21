@@ -17,8 +17,8 @@ export default function BillsListPage() {
   const [totalPages, setTotalPages] = useState<number>(1);
   const [totalCount, setTotalCount] = useState<number>(0);
 
-  const loadBills = useCallback(async () => {
-    setLoading(true);
+  const loadBills = useCallback(async (showSpinner: boolean = true) => {
+    if (showSpinner) setLoading(true);
     try {
       const params = new URLSearchParams();
       if (search) params.set("search", search);
@@ -29,9 +29,16 @@ export default function BillsListPage() {
       const res = await fetch(`/api/bills?${params.toString()}`);
       if (!res.ok) throw new Error("Failed to fetch");
       const data = await res.json();
-      setBills(data.bills || []);
+      const nextBills = data.bills || [];
+      setBills(nextBills);
       setTotalPages(data.pagination?.totalPages || 1);
       setTotalCount(data.pagination?.totalCount || 0);
+
+      if (!search && paymentStatusFilter === "ALL" && page === 1) {
+        try {
+          sessionStorage.setItem("seyon_bills_cache", JSON.stringify(nextBills));
+        } catch {}
+      }
     } catch {
       showToast("Error loading bills", "error");
     } finally {
@@ -40,11 +47,28 @@ export default function BillsListPage() {
   }, [search, paymentStatusFilter, page]);
 
   useEffect(() => {
+    let hasCache = false;
+    if (!search && paymentStatusFilter === "ALL" && page === 1) {
+      try {
+        const raw = sessionStorage.getItem("seyon_bills_cache");
+        if (raw) {
+          setBills(JSON.parse(raw));
+          setLoading(false);
+          hasCache = true;
+        }
+      } catch {}
+    }
+
+    if (!search) {
+      loadBills(!hasCache);
+      return;
+    }
+
     const timer = setTimeout(() => {
-      loadBills();
-    }, 250);
+      loadBills(false);
+    }, 200);
     return () => clearTimeout(timer);
-  }, [loadBills]);
+  }, [loadBills, search, paymentStatusFilter, page]);
 
   return (
     <div className="space-y-6">

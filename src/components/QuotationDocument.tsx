@@ -1,6 +1,6 @@
 "use client";
 import React from "react";
-import { formatCurrency, formatNumber, numberToWords } from "@/lib/calculations";
+import { formatCurrency, formatNumber, numberToWords, getItemQtyAndSqFt } from "@/lib/calculations";
 
 export interface DocumentItem {
   id?: string;
@@ -10,6 +10,8 @@ export interface DocumentItem {
   width?: number;
   height?: number;
   dimUnit?: string;
+  qty?: number;
+  sqft?: number;
   quantity: number;
   unit?: string;
   mrp?: number;
@@ -114,8 +116,12 @@ export default function QuotationDocument({ data }: { data: DocumentData }) {
     .join(" - ");
 
 
-  const totalQuantity = data.items.reduce(
-    (sum, item) => sum + (Number(item.quantity) || 0),
+  const totalPcs = data.items.reduce(
+    (sum, item) => sum + getItemQtyAndSqFt(item).qty,
+    0
+  );
+  const totalSqFt = data.items.reduce(
+    (sum, item) => sum + getItemQtyAndSqFt(item).sqft,
     0
   );
 
@@ -301,22 +307,17 @@ export default function QuotationDocument({ data }: { data: DocumentData }) {
             <tr className="border-b border-neutral-300 text-neutral-900 font-bold uppercase text-[9.5px]">
               <th className="py-2.5 px-1.5 text-left">ITEMS/SERVICES</th>
               {totalTaxAmount > 0 && <th className="py-2.5 px-1 text-center w-20">HSN/SAC</th>}
-              <th className="py-2.5 px-1 text-right w-16">QTY.</th>
+              <th className="py-2.5 px-1 text-right w-14">QTY.</th>
+              <th className="py-2.5 px-1 text-right w-18">SQ.FT</th>
               <th className="py-2.5 px-1 text-right w-18">MRP</th>
               <th className="py-2.5 px-1 text-right w-20">RATE</th>
-              <th className="py-2.5 px-1 text-right w-18">DISC.</th>
               {totalTaxAmount > 0 && <th className="py-2.5 px-1 text-right w-18">TAX</th>}
               <th className="py-2.5 px-1.5 text-right w-24">AMOUNT</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-neutral-200">
             {data.items.map((item, idx) => {
-              const itemDiscAmount =
-                item.discountAmount ||
-                (item.discountPercent
-                  ? (item.quantity * item.rate * item.discountPercent) / 100
-                  : 0);
-
+              const { qty, sqft } = getItemQtyAndSqFt(item);
               const itemTaxAmount =
                 item.gstAmount ||
                 (item.taxableAmount * item.gstPercent) / 100;
@@ -349,7 +350,12 @@ export default function QuotationDocument({ data }: { data: DocumentData }) {
 
                   {/* Qty */}
                   <td className="py-3 px-1 text-right font-medium text-neutral-800 whitespace-nowrap">
-                    {formatNumber(item.quantity)} {item.unit || "Sq.Ft"}
+                    {Number.isInteger(qty) ? qty : formatNumber(qty)}
+                  </td>
+
+                  {/* Sq.Ft */}
+                  <td className="py-3 px-1 text-right font-medium text-neutral-800 whitespace-nowrap">
+                    {formatNumber(sqft)}
                   </td>
 
                   {/* MRP */}
@@ -371,20 +377,6 @@ export default function QuotationDocument({ data }: { data: DocumentData }) {
                   {/* Rate */}
                   <td className="py-3 px-1 text-right font-medium text-neutral-800 whitespace-nowrap">
                     {formatNumber(item.rate)}
-                  </td>
-
-                  {/* Discount */}
-                  <td className="py-3 px-1 text-right text-neutral-800 whitespace-nowrap">
-                    {itemDiscAmount > 0 ? (
-                      <>
-                        <div>{formatNumber(itemDiscAmount)}</div>
-                        <div className="text-[8.5px] text-neutral-500">
-                          ({item.discountPercent}%)
-                        </div>
-                      </>
-                    ) : (
-                      "-"
-                    )}
                   </td>
 
                   {/* Tax (Only if GST is active) */}
@@ -412,8 +404,8 @@ export default function QuotationDocument({ data }: { data: DocumentData }) {
       <div className="border-t-2 border-[#087ea4] border-b border-[#087ea4] py-2.5 px-1.5 mb-5 font-bold text-[10.5px] flex items-center justify-between">
         <span className="uppercase tracking-wider">SUBTOTAL</span>
         <div className="flex items-center gap-5 text-right">
-          <span className="w-16">{formatNumber(totalQuantity)}</span>
-          <span className="w-18">₹ {formatNumber(totalDiscounts || data.discountAmount)}</span>
+          <span className="w-14">{Number.isInteger(totalPcs) ? totalPcs : formatNumber(totalPcs)} Qty</span>
+          <span className="w-20">{formatNumber(totalSqFt)} Sq.Ft</span>
           {totalTaxAmount > 0 && <span className="w-18">₹ {formatNumber(totalTaxAmount)}</span>}
           <span className="w-24">₹ {formatNumber(data.grandTotal)}</span>
         </div>

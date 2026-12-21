@@ -20,8 +20,8 @@ export default function QuotationsListPage() {
   const [convertTargetId, setConvertTargetId] = useState<string | null>(null);
   const [isConverting, setIsConverting] = useState<boolean>(false);
 
-  const loadQuotations = useCallback(async () => {
-    setLoading(true);
+  const loadQuotations = useCallback(async (showSpinner: boolean = true) => {
+    if (showSpinner) setLoading(true);
     try {
       const params = new URLSearchParams();
       if (search) params.set("search", search);
@@ -32,9 +32,16 @@ export default function QuotationsListPage() {
       const res = await fetch(`/api/quotations?${params.toString()}`);
       if (!res.ok) throw new Error("Failed to fetch");
       const data = await res.json();
-      setQuotations(data.quotations || []);
+      const nextQuotes = data.quotations || [];
+      setQuotations(nextQuotes);
       setTotalPages(data.pagination?.totalPages || 1);
       setTotalCount(data.pagination?.totalCount || 0);
+
+      if (!search && statusFilter === "ALL" && page === 1) {
+        try {
+          sessionStorage.setItem("seyon_quotations_cache", JSON.stringify(nextQuotes));
+        } catch {}
+      }
     } catch {
       showToast("Error loading quotations", "error");
     } finally {
@@ -43,11 +50,28 @@ export default function QuotationsListPage() {
   }, [search, statusFilter, page]);
 
   useEffect(() => {
+    let hasCache = false;
+    if (!search && statusFilter === "ALL" && page === 1) {
+      try {
+        const raw = sessionStorage.getItem("seyon_quotations_cache");
+        if (raw) {
+          setQuotations(JSON.parse(raw));
+          setLoading(false);
+          hasCache = true;
+        }
+      } catch {}
+    }
+
+    if (!search) {
+      loadQuotations(!hasCache);
+      return;
+    }
+
     const timer = setTimeout(() => {
-      loadQuotations();
-    }, 250);
+      loadQuotations(false);
+    }, 200);
     return () => clearTimeout(timer);
-  }, [loadQuotations]);
+  }, [loadQuotations, search, statusFilter, page]);
 
   const handleConvert = async () => {
     if (!convertTargetId) return;

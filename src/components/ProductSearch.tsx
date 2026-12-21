@@ -27,18 +27,62 @@ export default function ProductSearch({
 }: ProductSearchProps) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<Product[]>([]);
+  const [cachedProducts, setCachedProducts] = useState<Product[] | null>(null);
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  // Preload active products once for instant client-side search
+  useEffect(() => {
+    try {
+      const raw = sessionStorage.getItem("seyon_active_products_cache");
+      if (raw) {
+        setCachedProducts(JSON.parse(raw));
+      }
+    } catch {}
+
+    fetch("/api/products?isActive=true&limit=100")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.products) {
+          setCachedProducts(data.products);
+          try {
+            sessionStorage.setItem(
+              "seyon_active_products_cache",
+              JSON.stringify(data.products)
+            );
+          } catch {}
+        }
+      })
+      .catch(() => {});
+  }, []);
+
   useEffect(() => {
     if (debounceRef.current) clearTimeout(debounceRef.current);
-    if (!query.trim()) {
+    const trimmed = query.trim().toLowerCase();
+    if (!trimmed) {
       setResults([]);
       setOpen(false);
       return;
     }
+
+    // Instant local filter when cached products are available
+    if (cachedProducts && cachedProducts.length > 0) {
+      const filtered = cachedProducts
+        .filter(
+          (p) =>
+            !excludeIds.includes(p.id) &&
+            (p.name.toLowerCase().includes(trimmed) ||
+              p.code.toLowerCase().includes(trimmed) ||
+              (p.hsnSac && p.hsnSac.toLowerCase().includes(trimmed)))
+        )
+        .slice(0, 12);
+      setResults(filtered);
+      setOpen(filtered.length > 0);
+      return;
+    }
+
     debounceRef.current = setTimeout(async () => {
       setLoading(true);
       try {
@@ -54,8 +98,8 @@ export default function ProductSearch({
       } finally {
         setLoading(false);
       }
-    }, 200);
-  }, [query, excludeIds]);
+    }, 150);
+  }, [query, excludeIds, cachedProducts]);
 
   useEffect(() => {
     function handleClick(e: MouseEvent) {

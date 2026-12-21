@@ -67,6 +67,36 @@ export async function PUT(
   }
 }
 
+// PATCH /api/products/[id] (e.g. toggle isActive status)
+export async function PATCH(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const { error } = await requireAuth(request);
+  if (error) return error;
+
+  const { id } = await params;
+  try {
+    const body = await request.json();
+    const { isActive } = body;
+
+    if (typeof isActive !== "boolean") {
+      return createApiError("Invalid status value.", 400);
+    }
+
+    const product = await prisma.product.update({
+      where: { id },
+      data: { isActive },
+      include: { category: true },
+    });
+
+    return createApiSuccess({ product });
+  } catch (err) {
+    console.error("Patch product error:", err);
+    return createApiError("Failed to update product status.", 500);
+  }
+}
+
 // DELETE /api/products/[id]
 export async function DELETE(
   request: NextRequest,

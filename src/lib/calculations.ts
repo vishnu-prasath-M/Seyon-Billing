@@ -125,6 +125,33 @@ export function calculateSqFt(
   return Math.round(sqFt * 1000) / 1000;
 }
 
+/** Derive separate unit count (qty) and total square feet (sqft) for display. */
+export function getItemQtyAndSqFt(item: {
+  qty?: number | null;
+  sqft?: number | null;
+  quantity: number | string;
+  width?: number | string | null;
+  height?: number | string | null;
+  dimUnit?: string | null;
+}): { qty: number; sqft: number } {
+  const totalSqFt = Number(item.quantity) || 0;
+  if (item.qty != null && item.sqft != null) {
+    return { qty: Number(item.qty), sqft: totalSqFt };
+  }
+  const w = item.width ? Number(item.width) : 0;
+  const h = item.height ? Number(item.height) : 0;
+  if (w > 0 && h > 0) {
+    const unitSqFt = calculateSqFt(w, h, (item.dimUnit as "ft" | "in" | "mm") || "ft");
+    if (unitSqFt > 0) {
+      return {
+        qty: Math.round((totalSqFt / unitSqFt) * 1000) / 1000,
+        sqft: totalSqFt,
+      };
+    }
+  }
+  return { qty: 1, sqft: totalSqFt };
+}
+
 export function formatCurrency(amount: number | string): string {
   const num = typeof amount === "string" ? parseFloat(amount) : amount;
   return new Intl.NumberFormat("en-IN", {

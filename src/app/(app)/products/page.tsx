@@ -34,42 +34,77 @@ export default function ProductsPage() {
   const { toast, showToast, hideToast } = useToast();
   const limit = 20;
 
-  async function load() {
-    setLoading(true);
+  async function load(showSpinner: boolean = true) {
+    if (showSpinner) setLoading(true);
     try {
       const params = new URLSearchParams({ page: String(page), limit: String(limit) });
       if (search) params.set("search", search);
       if (status) params.set("isActive", status);
       const res = await fetch(`/api/products?${params}`);
       const data = await res.json();
-      setProducts(data.products || []);
+      const nextProducts = data.products || [];
+      setProducts(nextProducts);
       setTotal(data.total || 0);
+
+      if (!search && !status && page === 1) {
+        try {
+          sessionStorage.setItem("seyon_products_cache", JSON.stringify(nextProducts));
+        } catch {}
+      }
     } finally {
       setLoading(false);
     }
   }
 
   useEffect(() => {
-    setPage(1);
-  }, [search, status]);
+    let hasCache = false;
+    if (!search && !status && page === 1) {
+      try {
+        const raw = sessionStorage.getItem("seyon_products_cache");
+        if (raw) {
+          setProducts(JSON.parse(raw));
+          setLoading(false);
+          hasCache = true;
+        }
+      } catch {}
+    }
 
-  useEffect(() => {
-    load();
+    if (!search) {
+      load(!hasCache);
+      return;
+    }
+
+    const timer = setTimeout(() => {
+      load(false);
+    }, 200);
+    return () => clearTimeout(timer);
   }, [page, search, status]);
 
   async function toggleStatus(id: string, isActive: boolean) {
-    const res = await fetch(`/api/products/${id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ isActive: !isActive }),
-    });
-    if (res.ok) {
-      showToast(`Product ${isActive ? "deactivated" : "activated"} successfully.`);
-      load();
-    } else {
-      showToast("Failed to update product status.", "error");
+    try {
+      const res = await fetch(`/api/products/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ isActive: !isActive }),
+      });
+      if (res.ok) {
+        setProducts((prev) =>
+          prev.map((p) => (p.id === id ? { ...p, isActive: !isActive } : p))
+        );
+        try {
+          sessionStorage.removeItem("seyon_active_products_cache");
+          sessionStorage.removeItem("seyon_products_cache");
+        } catch {}
+        showToast(`Product ${isActive ? "deactivated" : "activated"} successfully.`);
+      } else {
+        const data = await res.json().catch(() => ({}));
+        showToast(data.error || "Failed to update product status.", "error");
+      }
+    } catch {
+      showToast("Network error while updating product status.", "error");
+    } finally {
+      setConfirm(null);
     }
-    setConfirm(null);
   }
 
   const totalPages = Math.ceil(total / limit);
@@ -112,7 +147,10 @@ export default function ProductsPage() {
           <input
             type="text"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
             placeholder="Search by product name, SKU or HSN code..."
             className="w-full px-4 py-2.5 text-xs border border-slate-300 rounded-lg focus:outline-none focus:border-[#087ea4] focus:ring-1 focus:ring-[#087ea4] bg-white shadow-2xs"
           />
@@ -129,7 +167,10 @@ export default function ProductsPage() {
         <div className="w-full sm:w-56">
           <select
             value={status}
-            onChange={(e) => setStatus(e.target.value)}
+            onChange={(e) => {
+              setStatus(e.target.value);
+              setPage(1);
+            }}
             className="w-full px-4 py-2.5 text-xs border border-slate-300 rounded-lg focus:outline-none focus:border-[#087ea4] focus:ring-1 focus:ring-[#087ea4] bg-white text-slate-800 shadow-2xs cursor-pointer font-medium"
           >
             <option value="">All Statuses</option>

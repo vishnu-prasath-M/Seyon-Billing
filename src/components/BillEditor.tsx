@@ -55,10 +55,20 @@ export default function BillEditor() {
       })
       .catch(() => {});
 
+    try {
+      const cachedSettings = sessionStorage.getItem("seyon_settings_cache");
+      if (cachedSettings) setSettings(JSON.parse(cachedSettings));
+    } catch {}
+
     fetch("/api/settings")
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
-        if (data?.settings) setSettings(data.settings);
+        if (data?.settings) {
+          setSettings(data.settings);
+          try {
+            sessionStorage.setItem("seyon_settings_cache", JSON.stringify(data.settings));
+          } catch {}
+        }
       })
       .catch(() => {});
 
@@ -160,6 +170,8 @@ export default function BillEditor() {
       width: i.width,
       height: i.height,
       dimUnit: i.dimUnit,
+      qty: i.qty ?? 1,
+      sqft: i.sqft ?? i.quantity,
       quantity: i.quantity,
       unit: i.unit || "Sq.Ft",
       mrp: i.mrp,

@@ -56,11 +56,23 @@ export default function QuotationEditor({ initialData }: QuotationEditorProps) {
       })
       .catch(() => {});
 
+    try {
+      const cachedSettings = sessionStorage.getItem("seyon_settings_cache");
+      if (cachedSettings) {
+        const parsed = JSON.parse(cachedSettings);
+        setSettings(parsed);
+        if (parsed.quotationValidity) setExpiryDays(parsed.quotationValidity);
+      }
+    } catch {}
+
     fetch("/api/settings")
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (data?.settings) {
           setSettings(data.settings);
+          try {
+            sessionStorage.setItem("seyon_settings_cache", JSON.stringify(data.settings));
+          } catch {}
           if (data.settings.quotationValidity) {
             setExpiryDays(data.settings.quotationValidity);
           }
@@ -158,6 +170,8 @@ export default function QuotationEditor({ initialData }: QuotationEditorProps) {
       width: i.width,
       height: i.height,
       dimUnit: i.dimUnit,
+      qty: i.qty ?? 1,
+      sqft: i.sqft ?? i.quantity,
       quantity: i.quantity,
       unit: i.unit || "Sq.Ft",
       mrp: i.mrp,
