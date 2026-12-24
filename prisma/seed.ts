@@ -30,9 +30,9 @@ async function main() {
   console.log("Counters created:", counter1.name, counter2.name);
 
   // 2. Create Users
-  const hashedPassword1 = await bcrypt.hash("password123", 10);
+  const hashedPassword1 = await bcrypt.hash("surya8721", 10);
   const user1 = await prisma.user.upsert({
-    where: { username: "user1" },
+    where: { username: "seyon" },
     update: {
       name: "Billing Staff",
       password: hashedPassword1,
@@ -40,7 +40,7 @@ async function main() {
     },
     create: {
       name: "Billing Staff",
-      username: "user1",
+      username: "seyon",
       password: hashedPassword1,
       role: "COUNTER_USER",
       counterId: counter1.id,

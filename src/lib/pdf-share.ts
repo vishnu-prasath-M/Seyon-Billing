@@ -36,25 +36,18 @@ export async function generatePdfBlob(element: HTMLElement): Promise<Blob> {
   });
 
   const imgData = canvas.toDataURL("image/jpeg", 0.95);
-  const pdf = new jsPDF("p", "mm", "a4");
   const imgWidth = 210;
-  const pageHeight = 297;
   const imgHeight = (canvas.height * imgWidth) / canvas.width;
+  const pageHeight = Math.max(297, imgHeight);
 
-  let heightLeft = imgHeight;
-  let position = 0;
+  // Single continuous page sized to fit the full document without page breaks
+  const pdf = new jsPDF({
+    orientation: "p",
+    unit: "mm",
+    format: [imgWidth, pageHeight],
+  });
 
-  // First page
-  pdf.addImage(imgData, "JPEG", 0, position, imgWidth, imgHeight);
-  heightLeft -= pageHeight;
-
-  // Subsequent pages if document overflows A4
-  while (heightLeft > 0) {
-    position = heightLeft - imgHeight;
-    pdf.addPage();
-    pdf.addImage(imgData, "JPEG", 0, position, imgWidth, imgHeight);
-    heightLeft -= pageHeight;
-  }
+  pdf.addImage(imgData, "JPEG", 0, 0, imgWidth, imgHeight);
 
   return pdf.output("blob");
 }
